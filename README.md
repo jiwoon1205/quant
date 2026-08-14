@@ -1,2 +1,4 @@
 # quant
 퀀트 기초
+key : PKOSXGJUTR5N7I572PFJWY4QCC
+secrete key : AN8xKmTiMibbxGGi8cAVJsbTV7x8JSMmP6zmJHXzWpSF
