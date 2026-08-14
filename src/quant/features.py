@@ -12,6 +12,7 @@ HORIZON_DAYS = 5
 @dataclass(frozen=True)
 class Sample:
     x: np.ndarray
+    sequence: np.ndarray
     y: float
     symbol: str
     window_end: pd.Timestamp
@@ -34,6 +35,12 @@ def align_bars(stock: pd.DataFrame, qqq: pd.DataFrame) -> pd.DataFrame:
     qqq_clean = _clean_bars(qqq).add_prefix("qqq_")
     aligned = stock_clean.join(qqq_clean, how="inner")
     return aligned.replace([np.inf, -np.inf], np.nan).dropna()
+
+
+def _safe_corr(left: pd.Series, right: pd.Series) -> float:
+    if float(left.std(ddof=0)) == 0.0 or float(right.std(ddof=0)) == 0.0:
+        return 0.0
+    return float(left.corr(right))
 
 
 def feature_names(lookback: int = LOOKBACK_DAYS) -> list[str]:
@@ -94,8 +101,8 @@ def make_feature_vector(window: pd.DataFrame, lookback: int = LOOKBACK_DAYS) -> 
         qqq_return = qqq_close.iloc[-1] / qqq_close.iloc[-days] - 1.0
         values.append(float(stock_return - qqq_return))
 
-    values.append(float(stock_returns.tail(21).corr(qqq_returns.tail(21))))
-    values.append(float(stock_returns.tail(63).corr(qqq_returns.tail(63))))
+    values.append(_safe_corr(stock_returns.tail(21), qqq_returns.tail(21)))
+    values.append(_safe_corr(stock_returns.tail(63), qqq_returns.tail(63)))
     qqq_var = float(qqq_returns.tail(63).var(ddof=0))
     if qqq_var == 0:
         beta = 0.0
@@ -105,6 +112,47 @@ def make_feature_vector(window: pd.DataFrame, lookback: int = LOOKBACK_DAYS) -> 
 
     arr = np.array(values, dtype=float)
     return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
+
+
+def sequence_feature_names() -> list[str]:
+    return [
+        "stock_return",
+        "stock_range",
+        "stock_volume_change",
+        "qqq_return",
+        "qqq_range",
+        "qqq_volume_change",
+        "relative_return",
+        "stock_close_vs_5d",
+        "qqq_close_vs_5d",
+    ]
+
+
+def make_sequence_matrix(window: pd.DataFrame, lookback: int = LOOKBACK_DAYS) -> np.ndarray:
+    if len(window) < lookback:
+        raise ValueError(f"Need at least {lookback} aligned daily bars, got {len(window)}")
+
+    recent = window.tail(lookback)
+    values = {}
+    for prefix in ("stock", "qqq"):
+        close = recent[f"{prefix}_close"].astype(float)
+        volume = recent[f"{prefix}_volume"].astype(float)
+        values[f"{prefix}_return"] = close.pct_change().fillna(0.0)
+        values[f"{prefix}_range"] = (
+            (recent[f"{prefix}_high"].astype(float) - recent[f"{prefix}_low"].astype(float))
+            / close
+        )
+        values[f"{prefix}_volume_change"] = np.log1p(volume).diff().fillna(0.0)
+        values[f"{prefix}_close_vs_5d"] = close / close.shift(5) - 1.0
+
+    values["relative_return"] = values["stock_return"] - values["qqq_return"]
+    matrix = np.column_stack(
+        [
+            values[name].to_numpy(dtype=float)
+            for name in sequence_feature_names()
+        ]
+    )
+    return np.nan_to_num(matrix, nan=0.0, posinf=0.0, neginf=0.0)
 
 
 def build_sample(
@@ -127,6 +175,7 @@ def build_sample(
     y = future_close / today_close - 1.0
     return Sample(
         x=make_feature_vector(window, lookback=lookback),
+        sequence=make_sequence_matrix(window, lookback=lookback),
         y=y,
         symbol=symbol.upper(),
         window_end=pd.Timestamp(aligned.index[end_position]),
@@ -140,3 +189,12 @@ def build_prediction_features(
 ) -> np.ndarray:
     aligned = align_bars(stock, qqq)
     return make_feature_vector(aligned.tail(lookback), lookback=lookback)
+
+
+def build_prediction_sequence(
+    stock: pd.DataFrame,
+    qqq: pd.DataFrame,
+    lookback: int = LOOKBACK_DAYS,
+) -> np.ndarray:
+    aligned = align_bars(stock, qqq)
+    return make_sequence_matrix(aligned.tail(lookback), lookback=lookback)

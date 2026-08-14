@@ -21,6 +21,7 @@ class TrainingReport:
     test_samples: int
     mean_absolute_error: float
     r2: float
+    direction_accuracy: float
 
 
 def train_model(samples: list[Sample], seed: int) -> tuple[Pipeline, TrainingReport]:
@@ -59,6 +60,7 @@ def train_model(samples: list[Sample], seed: int) -> tuple[Pipeline, TrainingRep
         test_samples=len(x_test),
         mean_absolute_error=float(mean_absolute_error(y_test, predictions)),
         r2=float(r2_score(y_test, predictions)),
+        direction_accuracy=float(np.mean(np.sign(y_test) == np.sign(predictions))),
     )
     return model, report
 

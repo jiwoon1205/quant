@@ -40,10 +40,22 @@ the five-trading-day future return as the target.
 python -m quant.cli train --samples 300 --symbols 30 --start 2018-01-01
 ```
 
+Train the GRU sequence model instead of the RandomForest baseline:
+
+```powershell
+python -m quant.cli train --model-type gru --samples 300 --symbols 30 --start 2018-01-01
+```
+
 ## Predict
 
 ```powershell
 python -m quant.cli predict AAPL
+```
+
+For the GRU model:
+
+```powershell
+python -m quant.cli predict AAPL --model-type gru
 ```
 
 Output includes the predicted five-trading-day return and the implied direction.
