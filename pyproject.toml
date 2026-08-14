@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quant"
+version = "0.1.0"
+description = "QQQ-relative Nasdaq stock return forecaster"
+requires-python = ">=3.10"
+dependencies = [
+  "alpaca-py>=0.30.1",
+  "joblib>=1.4.2",
+  "numpy>=1.26.4",
+  "pandas>=2.2.2",
+  "python-dotenv>=1.0.1",
+  "scikit-learn>=1.5.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
