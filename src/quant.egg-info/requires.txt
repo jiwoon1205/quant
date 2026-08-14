@@ -1,0 +1,7 @@
+alpaca-py>=0.30.1
+joblib>=1.4.2
+numpy>=1.26.4
+pandas>=2.2.2
+python-dotenv>=1.0.1
+scikit-learn>=1.5.1
+torch>=2.3.0
